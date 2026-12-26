@@ -188,14 +188,40 @@ button { padding: 0 1.125rem; cursor: pointer; }
 
 #undo-bar #undo-close { width: 3rem; padding: 0; border: 0; }
 
-#views { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
-#views button { min-height: 2.75rem; padding: 0 0.875rem; border-radius: 1.375rem; }
-#views button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-text);
+#views {
+  margin: 0.5rem 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+#views button {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+#views button:focus-visible { outline-offset: -3px; }
+
+#views #view-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   font-weight: 600;
 }
+
+#view-toggle::after { content: "\25BE"; color: var(--accent); font-size: 1.25rem; }
+#view-toggle[aria-expanded="true"]::after { content: "\25B4"; }
+#view-options { border-top: 1px solid var(--line); }
+#view-options button[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+#view-options .empty-store { color: var(--muted); opacity: 0.75; }
 
 .group-title { margin: 1.25rem 0 0.25rem; color: var(--muted); font-size: 1rem; }
 

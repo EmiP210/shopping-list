@@ -9,7 +9,7 @@ const DATA_VERSION = 4;
 
 
 // Shown in Settings. Keep it the same as VERSION in sw.js.
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 
 const NOT_SAVED = "That change could not be saved on this device.";
 
@@ -20,7 +20,7 @@ const problemText = byId("problem");
 const addForm = byId("add-form");
 const addName = byId("add-name");
 const messageText = byId("message");
-const viewButtons = byId("views");
+const viewMenu = byId("views");
 const lists = byId("lists");
 const emptyText = byId("empty");
 const historySection = byId("history");
@@ -320,30 +320,72 @@ function itemsAt(storeId) {
   return state.items.filter((item) => item.storeIds.includes(storeId));
 }
 
-function renderViewButtons() {
+// The menu above the list. Closed, it shows the list being looked at. Open, it
+// shows every store, with those that have nothing to buy greyed out at the end.
+function renderViewMenu() {
   const countOnList = (items) => items.filter((item) => item.onList).length;
+  const stores = storesInOrder().map((store) => ({
+    ...store,
+    count: countOnList(itemsAt(store.id)),
+  }));
   const views = [
     { id: null, name: "All", count: countOnList(state.items) },
-    ...storesInOrder().map((store) => ({ ...store, count: countOnList(itemsAt(store.id)) })),
+    ...stores.filter((store) => store.count > 0),
+    ...stores.filter((store) => store.count === 0),
   ];
-  viewButtons.replaceChildren(
+  const labelFor = (view) => `${view.name} (${view.count})`;
+  const wasOpen = isViewMenuOpen();
+
+  const options = makeElement("div");
+  options.id = "view-options";
+  options.append(
     ...views.map((view) => {
-      const button = makeButton("", `${view.name} (${view.count})`, () => {
+      const isEmpty = view.id !== null && view.count === 0;
+      const option = makeButton(isEmpty ? "empty-store" : "", labelFor(view), () => {
         viewStoreId = view.id;
         messageText.textContent = "";
+        setViewMenuOpen(false);
         render();
-        viewButtons.querySelector('[aria-pressed="true"]').focus();
+        byId("view-toggle").focus();
       });
-      button.setAttribute("aria-pressed", String(view.id === viewStoreId));
-      return button;
+      option.setAttribute("aria-pressed", String(view.id === viewStoreId));
+      return option;
     })
   );
+
+  const current = views.find((view) => view.id === viewStoreId);
+  const toggle = makeButton("", labelFor(current), () => setViewMenuOpen(!isViewMenuOpen()));
+  toggle.id = "view-toggle";
+  toggle.setAttribute("aria-controls", options.id);
+
+  viewMenu.replaceChildren(toggle, options);
+  setViewMenuOpen(wasOpen);
 }
+
+function isViewMenuOpen() {
+  const options = byId("view-options");
+  return options !== null && !options.hidden;
+}
+
+function setViewMenuOpen(isOpen) {
+  byId("view-options").hidden = !isOpen;
+  byId("view-toggle").setAttribute("aria-expanded", String(isOpen));
+}
+
+// Tapping anywhere else, or pressing Escape, closes the menu.
+document.addEventListener("click", (event) => {
+  if (!viewMenu.contains(event.target)) setViewMenuOpen(false);
+});
+viewMenu.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !isViewMenuOpen()) return;
+  setViewMenuOpen(false);
+  byId("view-toggle").focus();
+});
 
 function render() {
   const viewStore = state.stores.find((store) => store.id === viewStoreId);
   if (!viewStore) viewStoreId = null; // The store may have been removed.
-  renderViewButtons();
+  renderViewMenu();
 
   const inView = (viewStore ? itemsAt(viewStore.id) : [...state.items]).sort(compareNames);
   const toBuy = inView.filter((item) => item.onList);
