@@ -8,6 +8,9 @@ const STORAGE_KEY = "shopping-list";
 const DATA_VERSION = 4;
 
 
+// Shown in Settings. Keep it the same as VERSION in sw.js.
+const APP_VERSION = 2;
+
 const NOT_SAVED = "That change could not be saved on this device.";
 
 const byId = (id) => document.getElementById(id);
@@ -38,6 +41,7 @@ const deleteButton = byId("delete-button");
 
 const settingsDialog = byId("settings-dialog");
 const storeRows = byId("store-rows");
+const storeOrderButtons = byId("store-order").querySelectorAll("button");
 const storeForm = byId("store-form");
 const storeName = byId("store-name");
 const storeMessage = byId("store-message");
@@ -47,7 +51,9 @@ const backupMessage = byId("backup-message");
 // A store is { id, name }.
 // An item is { id, name, notes, storeIds, preferredStoreIds, onList, lastBought }.
 // Checking an item off sets onList to false and lastBought to the time.
-let state = { stores: [], items: [] };
+// Stores are kept in the user's own order. storeOrder says whether to show them
+// in that order ("manual") or from A to Z ("alphabetical").
+let state = { stores: [], items: [], storeOrder: "manual" };
 // Stays false if saved data can't be read, so that it is never overwritten.
 let canSave = false;
 // The store being looked at, or null for the whole list.
@@ -65,7 +71,7 @@ function showProblem(text) {
 
 function readSaved() {
   const saved = localStorage.getItem(STORAGE_KEY);
-  return saved === null ? { stores: [], items: [] } : readData(JSON.parse(saved));
+  return saved === null ? { stores: [], items: [], storeOrder: "manual" } : readData(JSON.parse(saved));
 }
 
 // Checks saved data or a backup file, and brings older versions up to date.
@@ -99,7 +105,9 @@ function readData(data) {
       lastBought: item.lastBought || null,
     };
   });
-  return { stores, items };
+  // Data saved before the order could be chosen keeps the order it had.
+  const storeOrder = data.storeOrder === "alphabetical" ? "alphabetical" : "manual";
+  return { stores, items, storeOrder };
 }
 
 function load() {
@@ -109,7 +117,7 @@ function load() {
     showProblem("");
   } catch (error) {
     console.error(error);
-    state = { stores: [], items: [] };
+    state = { stores: [], items: [], storeOrder: "manual" };
     canSave = false;
     showProblem("Your saved list could not be opened. Nothing has been erased, and changes are turned off to protect it.");
   }
@@ -224,8 +232,16 @@ function isComputer() {
 
 // ---------- Showing the list ----------
 
+function compareNames(a, b) {
+  return a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+}
+
+function storesInOrder() {
+  return state.storeOrder === "alphabetical" ? [...state.stores].sort(compareNames) : state.stores;
+}
+
 function describeStores(item) {
-  const carrying = state.stores.filter((store) => item.storeIds.includes(store.id));
+  const carrying = storesInOrder().filter((store) => item.storeIds.includes(store.id));
   const line = makeElement("p", "item-stores");
   if (carrying.length === 0) line.textContent = "No store yet";
 
@@ -305,7 +321,7 @@ function renderViewButtons() {
   const countOnList = (items) => items.filter((item) => item.onList).length;
   const views = [
     { id: null, name: "All", count: countOnList(state.items) },
-    ...state.stores.map((store) => ({ ...store, count: countOnList(itemsAt(store.id)) })),
+    ...storesInOrder().map((store) => ({ ...store, count: countOnList(itemsAt(store.id)) })),
   ];
   viewButtons.replaceChildren(
     ...views.map((view) => {
@@ -326,9 +342,7 @@ function render() {
   if (!viewStore) viewStoreId = null; // The store may have been removed.
   renderViewButtons();
 
-  const inView = (viewStore ? itemsAt(viewStore.id) : [...state.items]).sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
-  );
+  const inView = (viewStore ? itemsAt(viewStore.id) : [...state.items]).sort(compareNames);
   const toBuy = inView.filter((item) => item.onList);
   const bought = inView.filter((item) => !item.onList);
 
@@ -483,7 +497,7 @@ function openEditor(id, isNew = false) {
 function buildStoreChoices() {
   byId("edit-no-stores").hidden = state.stores.length > 0;
   editStores.replaceChildren(
-    ...state.stores.map((store) => {
+    ...storesInOrder().map((store) => {
       const checkbox = makeElement("input");
       checkbox.type = "checkbox";
       checkbox.dataset.storeId = store.id;
@@ -602,8 +616,11 @@ byId("settings-button").addEventListener("click", () => {
 byId("settings-done").addEventListener("click", () => settingsDialog.close());
 
 function showStoreRows() {
+  for (const button of storeOrderButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.order === state.storeOrder));
+  }
   storeRows.replaceChildren(
-    ...state.stores.map((store) => {
+    ...storesInOrder().map((store, index) => {
       const input = makeElement("input");
       input.type = "text";
       input.maxLength = 50;
@@ -611,15 +628,49 @@ function showStoreRows() {
       input.setAttribute("aria-label", "Store name");
       input.addEventListener("change", () => renameStore(store.id, input));
 
-      const remove = makeElement("button", "danger", "Remove");
-      remove.type = "button";
-      remove.addEventListener("click", () => removeStore(store.id));
-
       const row = makeElement("li");
-      row.append(input, remove);
+      row.dataset.storeId = store.id;
+      row.append(input);
+      if (state.storeOrder === "manual") {
+        const up = makeButton("", "↑", () => moveStore(store.id, -1));
+        up.setAttribute("aria-label", `Move ${store.name} up`);
+        up.disabled = index === 0;
+        const down = makeButton("", "↓", () => moveStore(store.id, 1));
+        down.setAttribute("aria-label", `Move ${store.name} down`);
+        down.disabled = index === state.stores.length - 1;
+        row.append(up, down);
+      }
+
+      const remove = makeButton("danger", "✕", () => removeStore(store.id));
+      remove.setAttribute("aria-label", `Remove ${store.name}`);
+      row.append(remove);
       return row;
     })
   );
+}
+
+for (const button of storeOrderButtons) {
+  button.addEventListener("click", () => {
+    storeMessage.textContent = save({ storeOrder: button.dataset.order }) ? "" : NOT_SAVED;
+    showStoreRows();
+  });
+}
+
+// Moves a store one place up (-1) or down (1).
+function moveStore(id, step) {
+  const stores = [...state.stores];
+  const from = stores.findIndex((store) => store.id === id);
+  const to = from + step;
+  if (from < 0 || to < 0 || to >= stores.length) return;
+  [stores[from], stores[to]] = [stores[to], stores[from]];
+  storeMessage.textContent = save({ stores }) ? "" : NOT_SAVED;
+  showStoreRows();
+
+  // Stay on the store that moved, so that the keyboard can move it again.
+  const row = [...storeRows.children].find((candidate) => candidate.dataset.storeId === id);
+  const [up, down] = row.querySelectorAll("button");
+  const same = step < 0 ? up : down;
+  (same.disabled ? (step < 0 ? down : up) : same).focus();
 }
 
 function renameStore(id, input) {
@@ -779,6 +830,7 @@ window.addEventListener("storage", (event) => {
   render();
 });
 
+byId("app-version").textContent = `App version ${APP_VERSION}`;
 load();
 render();
 

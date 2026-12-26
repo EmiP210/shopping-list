@@ -71,6 +71,10 @@
     <h2 id="settings-title" tabindex="-1">Settings</h2>
     <h3>Your stores</h3>
     <p class="help">To rename a store, change its name here.</p>
+    <div id="store-order" role="group" aria-label="Order of stores">
+      <button type="button" data-order="manual">My order</button>
+      <button type="button" data-order="alphabetical">A to Z</button>
+    </div>
     <ul id="store-rows"></ul>
     <form id="store-form" autocomplete="off">
       <label for="store-name" class="visually-hidden">New store</label>
@@ -86,6 +90,7 @@
     </div>
     <input id="import-file" type="file" aria-label="Backup file" hidden>
     <p id="backup-message" class="message" role="status"></p>
+    <p id="app-version" class="message"></p>
     <div class="buttons">
       <span class="spacer"></span>
       <button type="button" id="settings-done" class="primary">Done</button>

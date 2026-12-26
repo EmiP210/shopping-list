@@ -4,8 +4,8 @@
 // The shopping list itself is not stored here. See app.js for that.
 
 // IMPORTANT: raise this number whenever any file below changes. Otherwise phones
-// keep using the copy they already have.
-const VERSION = 1;
+// keep using the copy they already have. Raise APP_VERSION in app.js to match.
+const VERSION = 2;
 
 const PREFIX = "shopping-list-app-";
 const CACHE = PREFIX + VERSION;
