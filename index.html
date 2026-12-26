@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Shopping List</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f5f7f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141a16" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Shopping List</h1>
+      <p id="count"></p>
+    </div>
+    <button type="button" id="settings-button">Settings</button>
+  </header>
+
+  <main>
+    <p id="problem" class="problem" role="alert" hidden></p>
+
+    <form id="add-form" autocomplete="off">
+      <label for="add-name" class="visually-hidden">New item</label>
+      <input id="add-name" type="text" maxlength="100" placeholder="Add an item" enterkeyhint="done">
+      <button type="submit" class="primary">Add</button>
+    </form>
+    <p id="message" class="message" role="status"></p>
+
+    <nav id="views" aria-label="Choose a list"></nav>
+    <div id="lists"></div>
+    <p id="empty" class="empty" hidden></p>
+    <details id="history" hidden>
+      <summary id="history-title">Buy it again</summary>
+      <div id="history-list"></div>
+    </details>
+  </main>
+
+  <div id="undo-bar" role="status" hidden>
+    <span id="undo-text"></span>
+    <button type="button" id="undo-button">Undo</button>
+  </div>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" autocomplete="off">
+      <h2 id="edit-title" tabindex="-1">Edit item</h2>
+      <label for="edit-name">Name</label>
+      <input id="edit-name" type="text" maxlength="100" enterkeyhint="done">
+      <fieldset>
+        <legend>Stores that carry it</legend>
+        <div id="edit-stores"></div>
+        <p id="edit-no-stores" class="message" hidden>You have no stores yet. You can add them in Settings.</p>
+      </fieldset>
+      <label for="edit-notes">Safe brands and notes</label>
+      <textarea id="edit-notes" rows="4" maxlength="500" placeholder="Brands that are safe for you, or ones to avoid"></textarea>
+      <p id="edit-message" class="message" role="alert"></p>
+      <div class="buttons">
+        <button type="button" id="delete-button" class="danger">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancel-button">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title" tabindex="-1">Settings</h2>
+    <h3>Your stores</h3>
+    <p class="help">To rename a store, change its name here.</p>
+    <ul id="store-rows"></ul>
+    <form id="store-form" autocomplete="off">
+      <label for="store-name" class="visually-hidden">New store</label>
+      <input id="store-name" type="text" maxlength="50" placeholder="Add a store" enterkeyhint="done">
+      <button type="submit">Add</button>
+    </form>
+    <p id="store-message" class="message" role="status"></p>
+    <h3>Backup</h3>
+    <p class="help">Your list is saved only on this device. A backup file keeps a copy of your items, notes, stores, and "Buy it again" lists.</p>
+    <div class="backup-buttons">
+      <button type="button" id="export-button">Save a backup</button>
+      <button type="button" id="import-button">Load a backup</button>
+    </div>
+    <input id="import-file" type="file" aria-label="Backup file" hidden>
+    <p id="backup-message" class="message" role="status"></p>
+    <div class="buttons">
+      <span class="spacer"></span>
+      <button type="button" id="settings-done" class="primary">Done</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
