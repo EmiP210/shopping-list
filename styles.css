@@ -166,8 +166,7 @@ button { padding: 0 1.125rem; cursor: pointer; }
   left: 1rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem;
   max-width: 38rem;
   margin: 0 auto;
   padding: 0.5rem 0.5rem 0.5rem 1rem;
@@ -177,6 +176,8 @@ button { padding: 0 1.125rem; cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
+#undo-text { flex: 1; min-width: 0; }
+
 #undo-bar button {
   flex: none;
   border-color: currentColor;
@@ -184,6 +185,8 @@ button { padding: 0 1.125rem; cursor: pointer; }
   color: inherit;
   font-weight: 600;
 }
+
+#undo-bar #undo-close { width: 3rem; padding: 0; border: 0; }
 
 #views { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0 1rem; }
 #views button { min-height: 2.75rem; padding: 0 0.875rem; border-radius: 1.375rem; }

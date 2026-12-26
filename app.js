@@ -9,7 +9,7 @@ const DATA_VERSION = 4;
 
 
 // Shown in Settings. Keep it the same as VERSION in sw.js.
-const APP_VERSION = 2;
+const APP_VERSION = 3;
 
 const NOT_SAVED = "That change could not be saved on this device.";
 
@@ -147,17 +147,18 @@ function save(changes) {
 
 // ---------- Undo ----------
 
+const UNDO_SECONDS = 6;
+
 let undoState = null;
 let undoTimer = null;
 
-// Offers to go back to an earlier state. With no seconds given, the offer stays
-// until the next change.
-function showUndo(text, earlierState, seconds) {
+// Offers to go back to an earlier state for a few seconds.
+function showUndo(text, earlierState) {
   hideUndo();
   undoState = earlierState;
   undoText.textContent = text;
   undoBar.hidden = false;
-  if (seconds) undoTimer = setTimeout(hideUndo, seconds * 1000);
+  undoTimer = setTimeout(hideUndo, UNDO_SECONDS * 1000);
 }
 
 function hideUndo() {
@@ -165,6 +166,8 @@ function hideUndo() {
   undoState = null;
   undoBar.hidden = true;
 }
+
+byId("undo-close").addEventListener("click", hideUndo);
 
 byId("undo-button").addEventListener("click", () => {
   if (undoState && save(undoState)) messageText.textContent = "Undone.";
@@ -402,7 +405,7 @@ function checkOff(id) {
   if (changeItem(id, { onList: false, lastBought: new Date().toISOString() })) {
     lastCheckTime = Date.now();
     messageText.textContent = "";
-    showUndo(`Checked off ${item.name}.`, earlierState, 10);
+    showUndo(`Checked off ${item.name}.`, earlierState);
   }
 }
 
@@ -420,7 +423,7 @@ function putBackOnList(id) {
   openItemIds.delete(id);
   if (changeItem(id, changes)) {
     messageText.textContent = "";
-    showUndo(`${item.name} is back on your list.`, earlierState, 10);
+    showUndo(`${item.name} is back on your list.`, earlierState);
   }
 }
 
