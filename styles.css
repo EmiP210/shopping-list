@@ -301,9 +301,9 @@ legend { margin-bottom: 0.25rem; padding: 0; }
 .store-choice button[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
 
 .help { margin: -0.5rem 0 0.75rem; color: var(--muted); }
-#store-order { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-#store-order button { flex: 1; min-height: 2.75rem; }
-#store-order button[aria-pressed="true"] {
+.choices { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.choices button { flex: 1; min-height: 2.75rem; padding: 0 0.5rem; }
+.choices button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-text);

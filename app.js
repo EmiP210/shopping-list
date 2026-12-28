@@ -8,8 +8,12 @@ const STORAGE_KEY = "shopping-list";
 // version 6 adds amounts.
 const DATA_VERSION = 6;
 
+// Whether store lists show only preferred items. This is about the screen, not the
+// list, so it is saved separately and left out of backups.
+const PREFERRED_ONLY_KEY = "shopping-list-preferred-only";
+
 // Shown in Settings. Keep it the same as VERSION in sw.js.
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 
 const NOT_SAVED = "That change could not be saved on this device.";
 
@@ -21,6 +25,9 @@ const addForm = byId("add-form");
 const addName = byId("add-name");
 const messageText = byId("message");
 const viewMenu = byId("views");
+const storeFilter = byId("store-filter");
+const showAllButton = byId("show-all");
+const showPreferredButton = byId("show-preferred");
 const lists = byId("lists");
 const emptyText = byId("empty");
 const historySection = byId("history");
@@ -70,6 +77,7 @@ let state = { stores: [], items: [], storeOrder: "manual" };
 let canSave = false;
 // The store being looked at, or null for the whole list.
 let viewStoreId = null;
+let preferredOnly = readPreferredOnly();
 // The items whose notes and stores are showing.
 const openItemIds = new Set();
 
@@ -80,6 +88,28 @@ function showProblem(text) {
   problemText.hidden = text === "";
 }
 
+
+function readPreferredOnly() {
+  try {
+    return localStorage.getItem(PREFERRED_ONLY_KEY) === "yes";
+  } catch (error) {
+    return false;
+  }
+}
+
+function setPreferredOnly(isOn) {
+  preferredOnly = isOn;
+  try {
+    localStorage.setItem(PREFERRED_ONLY_KEY, isOn ? "yes" : "no");
+  } catch (error) {
+    console.error(error); // The choice still works until the app is closed.
+  }
+  messageText.textContent = "";
+  render();
+}
+
+showAllButton.addEventListener("click", () => setPreferredOnly(false));
+showPreferredButton.addEventListener("click", () => setPreferredOnly(true));
 
 function readSaved() {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -486,13 +516,22 @@ function render() {
   if (!viewStore) viewStoreId = null; // The store may have been removed.
   renderViewMenu();
 
-  const inView = (viewStore ? itemsAt(viewStore.id) : [...state.items]).sort(compareNames);
+  const available = (viewStore ? itemsAt(viewStore.id) : [...state.items]).sort(compareNames);
+  const isPreferred = (item) => item.preferredStoreIds.includes(viewStoreId);
+  const inView = viewStore && preferredOnly ? available.filter(isPreferred) : available;
   const toBuy = inView.filter((item) => item.onList);
   const bought = inView.filter((item) => !item.onList);
 
+  // The counts show whether anything is being left out.
+  const availableToBuy = available.filter((item) => item.onList);
+  storeFilter.hidden = !viewStore || available.length === 0;
+  showAllButton.textContent = `All available (${availableToBuy.length})`;
+  showPreferredButton.textContent = `★ Preferred (${availableToBuy.filter(isPreferred).length})`;
+  showAllButton.setAttribute("aria-pressed", String(!preferredOnly));
+  showPreferredButton.setAttribute("aria-pressed", String(preferredOnly));
+
   if (viewStore) {
     // Within a department, items preferred at this store come first.
-    const isPreferred = (item) => item.preferredStoreIds.includes(viewStore.id);
     const ordered = [...toBuy.filter(isPreferred), ...toBuy.filter((item) => !isPreferred(item))];
     lists.replaceChildren(
       ...DEPARTMENTS.flatMap(({ id, name }) => {
@@ -512,7 +551,9 @@ function render() {
 
   const count = state.items.filter((item) => item.onList).length;
   countText.textContent = count === 1 ? "1 item" : `${count} items`;
-  if (viewStore) {
+  if (viewStore && availableToBuy.length > toBuy.length) {
+    emptyText.textContent = `No preferred items to buy at ${viewStore.name}. Tap All available to see the rest.`;
+  } else if (viewStore) {
     emptyText.textContent = `Nothing to buy at ${viewStore.name} right now.`;
   } else if (state.items.length > 0) {
     emptyText.textContent = "Everything is checked off.";
@@ -549,6 +590,16 @@ function checkOff(id) {
   }
 }
 
+// Says where to look when an item at this store is left out of the preferred items.
+function filterHint(item) {
+  const isLeftOut =
+    viewStoreId !== null &&
+    preferredOnly &&
+    item.storeIds.includes(viewStoreId) &&
+    !item.preferredStoreIds.includes(viewStoreId);
+  return isLeftOut ? " You can see it under All available." : "";
+}
+
 // What changes when an item goes back on the list. Everything else stays as it was.
 const BACK_ON_LIST = { onList: true, amount: "" };
 
@@ -567,7 +618,8 @@ function putBackOnList(id) {
   if (changeItem(id, changes)) {
     messageText.textContent = "";
     const bought = item.lastBought ? ` Last bought ${describeAge(item.lastBought)}.` : "";
-    showUndo(`${item.name} is back on your list.${bought}`, earlierState);
+    const hint = filterHint({ ...item, ...changes });
+    showUndo(`${item.name} is back on your list.${bought}${hint}`, earlierState);
   }
 }
 
@@ -590,7 +642,7 @@ addForm.addEventListener("submit", (event) => {
     const isHidden = viewStoreId !== null && !existing.storeIds.includes(viewStoreId);
     messageText.textContent = isHidden
       ? `${existing.name} is already on your list, but isn't tagged with this store. You can find it under All.`
-      : `${existing.name} is already on your list.`;
+      : `${existing.name} is already on your list.${filterHint(existing)}`;
     return;
   }
   // The item is saved right away, so it is kept even if the details are skipped.

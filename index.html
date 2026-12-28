@@ -33,6 +33,10 @@
     <p id="message" class="message" role="status"></p>
 
     <nav id="views" aria-label="Choose a list"></nav>
+    <div id="store-filter" class="choices" role="group" aria-label="Items to show" hidden>
+      <button type="button" id="show-all"></button>
+      <button type="button" id="show-preferred"></button>
+    </div>
     <div id="lists"></div>
     <p id="empty" class="empty" hidden></p>
     <details id="history" hidden>
@@ -94,7 +98,7 @@
     <h2 id="settings-title" tabindex="-1">Settings</h2>
     <h3>Your stores</h3>
     <p class="help">To rename a store, change its name here.</p>
-    <div id="store-order" role="group" aria-label="Order of stores">
+    <div id="store-order" class="choices" role="group" aria-label="Order of stores">
       <button type="button" data-order="manual">My order</button>
       <button type="button" data-order="alphabetical">A to Z</button>
     </div>

@@ -5,7 +5,7 @@
 
 // IMPORTANT: raise this number whenever any file below changes. Otherwise phones
 // keep using the copy they already have. Raise APP_VERSION in app.js to match.
-const VERSION = 6;
+const VERSION = 7;
 
 const PREFIX = "shopping-list-app-";
 const CACHE = PREFIX + VERSION;

@@ -8,7 +8,7 @@ A shopping list for people who shop at more than one store. It runs in a web bro
 
 - Keeps one list of everything you need, sorted alphabetically.
 - Tags each item with the stores that carry it, and marks the ones you prefer.
-- Shows a separate list for each store, grouped by department, with a star on preferred items. The app guesses each department from the item's name, and you can change it.
+- Shows a separate list for each store, grouped by department, with a star on preferred items. The app guesses each department from the item's name, and you can change it. A switch shows either everything the store carries or only the items you prefer to buy there.
 - Adds a whole list at once from pasted text.
 - Removes an item from every list when you check it off, with a few seconds to undo.
 - Holds an optional amount for each item, which clears when you add the item to your list again.
