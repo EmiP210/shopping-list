@@ -87,6 +87,8 @@ function plainWords(text) {
     .match(/[\p{L}\p{N}%]+/gu);
   return (words || []).map((word) => {
     if (word === "peppers" || word.length < 4) return word;
+    if (/(lea|loa|hal)ves$/.test(word)) return word.replace(/ves$/, "f");
+    if (word === "knives") return "knife";
     if (/ies?$/.test(word)) return word.replace(/ies?$/, "y");
     if (/(oes|sses|shes|ches|xes)$/.test(word)) return word.slice(0, -2);
     return /[^sui]s$/.test(word) ? word.slice(0, -1) : word;

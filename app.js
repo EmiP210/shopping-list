@@ -4,11 +4,12 @@
 const STORAGE_KEY = "shopping-list";
 // Version 1 had items only. Version 2 added stores, with one preferred store per
 // item. Version 3 allows several preferred stores per item. Version 4 keeps items
-// that have been checked off, for "Buy it again". Version 5 adds departments.
-const DATA_VERSION = 5;
+// that have been checked off, for "Buy it again". Version 5 adds departments, and
+// version 6 adds amounts.
+const DATA_VERSION = 6;
 
 // Shown in Settings. Keep it the same as VERSION in sw.js.
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 
 const NOT_SAVED = "That change could not be saved on this device.";
 
@@ -32,6 +33,7 @@ const editDialog = byId("edit-dialog");
 const editTitle = byId("edit-title");
 const editForm = byId("edit-form");
 const editName = byId("edit-name");
+const editAmount = byId("edit-amount");
 const editStores = byId("edit-stores");
 const editDepartment = byId("edit-department");
 const editNotes = byId("edit-notes");
@@ -54,9 +56,13 @@ const importFile = byId("import-file");
 const backupMessage = byId("backup-message");
 
 // A store is { id, name }.
-// An item is { id, name, notes, department, storeIds, preferredStoreIds, onList, lastBought }.
+// An item is
+// { id, name, amount, notes, department, storeIds, preferredStoreIds, onList, lastBought }.
+// The amount is for one shopping trip. It is kept in "Buy it again", and cleared when
+// the item goes back on the list.
 // The department is "" until one is chosen. Until then it is guessed from the name.
-// Checking an item off sets onList to false and lastBought to the time.
+// Checking an item off sets onList to false and lastBought to the time. That time is
+// kept when the item goes back on the list.
 // Stores are kept in the user's own order. storeOrder says whether to show them
 // in that order ("manual") or from A to Z ("alphabetical").
 let state = { stores: [], items: [], storeOrder: "manual" };
@@ -86,7 +92,7 @@ function readData(data) {
     entry && typeof entry.id === "string" && typeof entry.name === "string";
   const isValid =
     data &&
-    [1, 2, 3, 4, 5].includes(data.version) &&
+    [1, 2, 3, 4, 5, 6].includes(data.version) &&
     Array.isArray(data.items) &&
     data.items.every(isNamed) &&
     (data.version === 1 || (Array.isArray(data.stores) && data.stores.every(isNamed)));
@@ -104,12 +110,13 @@ function readData(data) {
     return {
       id: item.id,
       name: cleanName(item.name),
+      amount: String(item.amount || ""),
       notes: String(item.notes || ""),
       department: DEPARTMENTS.some(({ id }) => id === item.department) ? item.department : "",
       storeIds,
       preferredStoreIds,
       onList: item.onList !== false,
-      lastBought: item.lastBought || null,
+      lastBought: Number.isNaN(Date.parse(item.lastBought)) ? null : item.lastBought,
     };
   });
   // Data saved before the order could be chosen keeps the order it had.
@@ -133,6 +140,13 @@ function load() {
 // Takes the parts that changed, such as { items }.
 // Saves first and updates the screen only if saving worked.
 function save(changes) {
+  if (!saveQuietly(changes)) return false;
+  render();
+  return true;
+}
+
+// Saves without redrawing the list, for use while someone is typing in it.
+function saveQuietly(changes) {
   if (!canSave) return false;
   const newState = { ...state, ...changes };
   try {
@@ -148,7 +162,6 @@ function save(changes) {
   state = newState;
   showProblem("");
   hideUndo(); // Undo only ever applies to the latest change.
-  render();
   return true;
 }
 
@@ -210,6 +223,18 @@ function findByName(list, name, ignoreId) {
   );
 }
 
+// "Onion" and "Onions" count as the same item, so that neither is added twice.
+function sameItemKey(name) {
+  return plainWords(name).join(" ") || name;
+}
+
+function findSameItem(name) {
+  const key = sameItemKey(name);
+  return (
+    findByName(state.items, name) || state.items.find((item) => sameItemKey(item.name) === key)
+  );
+}
+
 // If an item has only one store, that store is preferred.
 // This runs when an item's stores change, so the star can still be turned off.
 function withDefaultPreferred(storeIds, preferredStoreIds) {
@@ -221,6 +246,7 @@ function makeItem(name, storeIds = []) {
   return {
     id: newId(),
     name,
+    amount: "",
     notes: "",
     department: "",
     storeIds,
@@ -247,6 +273,18 @@ function formatDay(time) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+// Says how long ago a day was, such as "yesterday" or "2 months ago".
+function describeAge(time) {
+  const startOfDay = (date) => new Date(date).setHours(0, 0, 0, 0);
+  const days = Math.round((startOfDay(Date.now()) - startOfDay(time)) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 56) return `${Math.round(days / 7)} weeks ago`;
+  if (days < 730) return `${Math.round(days / 30.4)} months ago`;
+  return `${Math.floor(days / 365)} years ago`;
 }
 
 // True on a computer with a mouse or trackpad, false on a phone.
@@ -288,15 +326,43 @@ function makeButton(className, text, onClick) {
   return button;
 }
 
-// Each row shows the item's name. Tapping the name shows its notes and stores.
+// The amount can be filled in without opening the editor. It is saved while typing,
+// and the list is not redrawn, so the keyboard stays open.
+function makeAmountField(item, amountText) {
+  const input = makeElement("input");
+  input.type = "text";
+  input.maxLength = editAmount.maxLength;
+  input.placeholder = editAmount.placeholder;
+  input.enterKeyHint = "done";
+  input.autocomplete = "off";
+  input.value = item.amount;
+  input.addEventListener("input", () => {
+    const amount = tidySpaces(input.value);
+    const items = state.items.map((other) => (other.id === item.id ? { ...other, amount } : other));
+    if (saveQuietly({ items })) amountText.textContent = amount;
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) input.blur();
+  });
+  const label = makeElement("label", "amount-field", "Amount");
+  label.append(input);
+  return label;
+}
+
+// Each row shows the item's name and amount. Tapping the name shows the rest. In "Buy
+// it again", the row also shows when the item was last bought.
 function makeItemRow(item) {
   const details = makeElement("div", "item-details");
   details.id = `details-${item.id}`;
   details.hidden = !openItemIds.has(item.id);
+  const amountText = makeElement("span", "amount", item.amount);
+  if (item.onList) details.append(makeAmountField(item, amountText));
   if (item.notes) details.append(makeElement("p", "item-notes", item.notes));
   details.append(describeStores(item));
-  if (item.lastBought) {
-    details.append(makeElement("p", "last-bought", `Last bought ${formatDay(item.lastBought)}`));
+  const bought =
+    item.lastBought && `${formatDay(item.lastBought)} (${describeAge(item.lastBought)})`;
+  if (item.onList && bought) {
+    details.append(makeElement("p", "last-bought", `Last bought ${bought}`));
   }
   const edit = makeButton("", "Edit", () => openEditor(item.id));
   edit.setAttribute("aria-label", `Edit ${item.name}`);
@@ -316,7 +382,9 @@ function makeItemRow(item) {
     star.setAttribute("aria-label", "Preferred here:");
     main.append(star);
   }
-  main.append(makeElement("span", "item-name", item.name));
+  const name = makeElement("span", "item-name", item.name);
+  if (!item.onList && bought) name.append(makeElement("span", "last-bought", bought));
+  main.append(name, amountText);
   if (item.storeIds.length === 0) main.append(makeElement("span", "tag", "No store"));
   if (item.notes) main.append(makeElement("span", "tag note", "Note"));
 
@@ -481,12 +549,15 @@ function checkOff(id) {
   }
 }
 
-// Puts a checked-off item back, with its stores and notes as they were.
+// What changes when an item goes back on the list. Everything else stays as it was.
+const BACK_ON_LIST = { onList: true, amount: "" };
+
+// Puts a checked-off item back, and says when it was last bought.
 function putBackOnList(id) {
   const item = state.items.find((candidate) => candidate.id === id);
   if (!item) return;
   const earlierState = state;
-  const changes = { onList: true };
+  const changes = { ...BACK_ON_LIST };
   // It may have been typed in while looking at a store it isn't tagged with.
   if (viewStoreId !== null && !item.storeIds.includes(viewStoreId)) {
     changes.storeIds = [...item.storeIds, viewStoreId];
@@ -495,7 +566,8 @@ function putBackOnList(id) {
   openItemIds.delete(id);
   if (changeItem(id, changes)) {
     messageText.textContent = "";
-    showUndo(`${item.name} is back on your list.`, earlierState);
+    const bought = item.lastBought ? ` Last bought ${describeAge(item.lastBought)}.` : "";
+    showUndo(`${item.name} is back on your list.${bought}`, earlierState);
   }
 }
 
@@ -508,7 +580,7 @@ addForm.addEventListener("submit", (event) => {
     messageText.textContent = "Type an item name first.";
     return;
   }
-  const existing = findByName(state.items, name);
+  const existing = findSameItem(name);
   if (existing && !existing.onList) {
     putBackOnList(existing.id);
     addName.value = "";
@@ -535,10 +607,7 @@ addForm.addEventListener("submit", (event) => {
 // ---------- Adding several items at once ----------
 
 // Works out what adding the pasted text would do, without changing anything.
-// "Onion" and "Onions" count as the same item, so neither is added twice.
 function planBulkAdd(text) {
-  const keyFor = (name) => plainWords(name).join(" ") || name;
-  const known = new Map(state.items.map((item) => [keyFor(item.name), item]));
   const plan = { added: [], returning: [], already: [], tooLong: [] };
   const seen = new Set();
 
@@ -551,8 +620,8 @@ function planBulkAdd(text) {
       plan.tooLong.push(`${name.slice(0, 30)}…`);
       continue;
     }
-    const existing = findByName(state.items, name) || known.get(keyFor(name));
-    const key = existing ? existing.id : keyFor(name);
+    const existing = findSameItem(name);
+    const key = existing ? existing.id : sameItemKey(name);
     if (seen.has(key)) continue;
     seen.add(key);
     if (!existing) plan.added.push(name);
@@ -567,7 +636,12 @@ function showBulkPreview() {
   const names = (items) => items.map((item) => item.name);
   const lines = [
     ["New", plan.added],
-    ["Back from Buy it again", names(plan.returning)],
+    [
+      "Back from Buy it again",
+      plan.returning.map(({ name, lastBought }) =>
+        lastBought ? `${name} (last bought ${describeAge(lastBought)})` : name
+      ),
+    ],
     ["Already on your list", names(plan.already)],
     ["Too long to add", plan.tooLong],
   ];
@@ -604,8 +678,7 @@ byId("bulk-form").addEventListener("submit", (event) => {
   const earlierState = state;
   const returningIds = new Set(returning.map((item) => item.id));
   const items = [
-    // Only onList changes, so notes, stores and departments stay as they were.
-    ...state.items.map((item) => (returningIds.has(item.id) ? { ...item, onList: true } : item)),
+    ...state.items.map((item) => (returningIds.has(item.id) ? { ...item, ...BACK_ON_LIST } : item)),
     ...added.map((name) => makeItem(name)),
   ];
   const earlierView = viewStoreId;
@@ -637,6 +710,9 @@ function openEditor(id, isNew = false) {
   cancelButton.textContent = isNew ? "Skip" : "Cancel";
   deleteButton.hidden = isNew;
   editName.value = item.name;
+  editAmount.value = item.amount;
+  // In "Buy it again" an amount would only be cleared when the item is added back.
+  byId("edit-amount-field").hidden = !item.onList;
   showDepartmentChoices(item.department);
   editNotes.value = item.notes;
   editMessage.textContent = "";
@@ -739,6 +815,7 @@ editForm.addEventListener("submit", (event) => {
   }
   const details = {
     name,
+    amount: tidySpaces(editAmount.value),
     notes: editNotes.value.trim(),
     department: editDepartment.value,
     storeIds: [...chosenStoreIds],
@@ -995,6 +1072,11 @@ window.addEventListener("storage", (event) => {
   hideUndo();
   load();
   render();
+});
+
+// The app may stay open for days, so bring "2 days ago" up to date on returning to it.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !lists.contains(document.activeElement)) render();
 });
 
 byId("app-version").textContent = `App version ${APP_VERSION}`;

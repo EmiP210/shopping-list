@@ -11,7 +11,8 @@ A shopping list for people who shop at more than one store. It runs in a web bro
 - Shows a separate list for each store, grouped by department, with a star on preferred items. The app guesses each department from the item's name, and you can change it.
 - Adds a whole list at once from pasted text.
 - Removes an item from every list when you check it off, with a few seconds to undo.
-- Remembers what you've bought in a "Buy it again" list for each store.
+- Holds an optional amount for each item, which clears when you add the item to your list again.
+- Remembers what you've bought in a "Buy it again" list for each store, with the day you last checked each item off.
 - Holds notes on each item, such as brands to buy or avoid.
 - Saves everything to a backup file, and loads it back.
 
@@ -34,7 +35,7 @@ Limes
 ```
 
 - This only adds to your list. It never replaces or removes anything.
-- An item already on your list is left as it is. One in "Buy it again" comes back with its notes, stores, and department.
+- An item already on your list is left as it is. One in "Buy it again" comes back with its notes, stores, and department, but without its old amount.
 - Matching ignores capitals and simple plurals, so "Lime" and "Limes" are the same item. Other differences count, so use the same names each time.
 - Leave out amounts, such as "2 lb". They would become part of the item's name.
 - Bullets, numbering, and tick boxes are removed. Blank lines, lines that start with `#`, and lines that end with a colon are skipped.

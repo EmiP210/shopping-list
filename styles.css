@@ -129,6 +129,13 @@ button { padding: 0 1.125rem; cursor: pointer; }
 
 .star { flex: none; color: var(--accent); }
 
+.amount { max-width: 40%; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.amount:empty { display: none; }
+.item-name .last-bought { display: block; }
+
+.amount-field { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.amount-field input { flex: 1; min-width: 0; min-height: 2.75rem; }
+
 .tag {
   flex: none;
   padding: 0.0625rem 0.5rem;
@@ -251,7 +258,7 @@ dialog {
 
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
 dialog label { display: block; margin-bottom: 0.25rem; }
-#edit-name, #edit-department { margin-bottom: 1rem; }
+#edit-name, #edit-amount, #edit-department { margin-bottom: 1rem; }
 h2:focus { outline: none; }
 
 fieldset { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
