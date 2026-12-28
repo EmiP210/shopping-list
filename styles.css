@@ -53,7 +53,7 @@ h2 { margin: 0 0 1rem; font-size: 1.25rem; }
 h3 { margin: 0 0 0.75rem; font-size: 1.0625rem; }
 #count { margin: 0; color: var(--muted); }
 
-input, textarea, button {
+input, textarea, select, button {
   min-height: 3rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
@@ -62,8 +62,8 @@ input, textarea, button {
   font: inherit;
 }
 
-input, textarea { width: 100%; }
-input { padding: 0 0.875rem; }
+input, textarea, select { width: 100%; }
+input, select { padding: 0 0.875rem; }
 textarea { display: block; padding: 0.625rem 0.875rem; resize: vertical; }
 button { padding: 0 1.125rem; cursor: pointer; }
 
@@ -79,6 +79,17 @@ button { padding: 0 1.125rem; cursor: pointer; }
 .danger { color: var(--danger); }
 
 #add-form { display: flex; gap: 0.5rem; margin-top: 1rem; }
+
+#bulk-button {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+
+#bulk-preview p { margin: 0.5rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
 
 .message { min-height: 1.4em; margin: 0.5rem 0; color: var(--muted); }
 
@@ -115,6 +126,8 @@ button { padding: 0 1.125rem; cursor: pointer; }
 .item-main::after { content: "\25BE"; color: var(--muted); }
 .item-main[aria-expanded="true"]::after { content: "\25B4"; }
 .item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.star { flex: none; color: var(--accent); }
 
 .tag {
   flex: none;
@@ -238,7 +251,7 @@ dialog {
 
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
 dialog label { display: block; margin-bottom: 0.25rem; }
-#edit-name { margin-bottom: 1rem; }
+#edit-name, #edit-department { margin-bottom: 1rem; }
 h2:focus { outline: none; }
 
 fieldset { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }

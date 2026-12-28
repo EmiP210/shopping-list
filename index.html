@@ -29,6 +29,7 @@
       <input id="add-name" type="text" maxlength="100" placeholder="Add an item" enterkeyhint="done">
       <button type="submit" class="primary">Add</button>
     </form>
+    <button type="button" id="bulk-button">Add several items</button>
     <p id="message" class="message" role="status"></p>
 
     <nav id="views" aria-label="Choose a list"></nav>
@@ -56,6 +57,8 @@
         <div id="edit-stores"></div>
         <p id="edit-no-stores" class="message" hidden>You have no stores yet. You can add them in Settings.</p>
       </fieldset>
+      <label for="edit-department">Department</label>
+      <select id="edit-department"></select>
       <label for="edit-notes">Safe brands and notes</label>
       <textarea id="edit-notes" rows="4" maxlength="500" placeholder="Brands that are safe for you, or ones to avoid"></textarea>
       <p id="edit-message" class="message" role="alert"></p>
@@ -64,6 +67,21 @@
         <span class="spacer"></span>
         <button type="button" id="cancel-button">Cancel</button>
         <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="bulk-dialog" aria-labelledby="bulk-title">
+    <form id="bulk-form" autocomplete="off">
+      <h2 id="bulk-title">Add several items</h2>
+      <p class="help" id="bulk-help">Type or paste a list, with one item on each line. Nothing on your list is replaced.</p>
+      <textarea id="bulk-text" rows="7" aria-labelledby="bulk-title" aria-describedby="bulk-help"></textarea>
+      <div id="bulk-preview"></div>
+      <p id="bulk-message" class="message" role="alert"></p>
+      <div class="buttons">
+        <span class="spacer"></span>
+        <button type="button" id="bulk-cancel">Cancel</button>
+        <button type="submit" class="primary">Add to list</button>
       </div>
     </form>
   </dialog>
@@ -98,6 +116,7 @@
     </div>
   </dialog>
 
+  <script src="departments.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

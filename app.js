@@ -4,12 +4,11 @@
 const STORAGE_KEY = "shopping-list";
 // Version 1 had items only. Version 2 added stores, with one preferred store per
 // item. Version 3 allows several preferred stores per item. Version 4 keeps items
-// that have been checked off, for "Buy it again".
-const DATA_VERSION = 4;
-
+// that have been checked off, for "Buy it again". Version 5 adds departments.
+const DATA_VERSION = 5;
 
 // Shown in Settings. Keep it the same as VERSION in sw.js.
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 
 const NOT_SAVED = "That change could not be saved on this device.";
 
@@ -34,10 +33,16 @@ const editTitle = byId("edit-title");
 const editForm = byId("edit-form");
 const editName = byId("edit-name");
 const editStores = byId("edit-stores");
+const editDepartment = byId("edit-department");
 const editNotes = byId("edit-notes");
 const editMessage = byId("edit-message");
 const cancelButton = byId("cancel-button");
 const deleteButton = byId("delete-button");
+
+const bulkDialog = byId("bulk-dialog");
+const bulkText = byId("bulk-text");
+const bulkPreview = byId("bulk-preview");
+const bulkMessage = byId("bulk-message");
 
 const settingsDialog = byId("settings-dialog");
 const storeRows = byId("store-rows");
@@ -49,7 +54,8 @@ const importFile = byId("import-file");
 const backupMessage = byId("backup-message");
 
 // A store is { id, name }.
-// An item is { id, name, notes, storeIds, preferredStoreIds, onList, lastBought }.
+// An item is { id, name, notes, department, storeIds, preferredStoreIds, onList, lastBought }.
+// The department is "" until one is chosen. Until then it is guessed from the name.
 // Checking an item off sets onList to false and lastBought to the time.
 // Stores are kept in the user's own order. storeOrder says whether to show them
 // in that order ("manual") or from A to Z ("alphabetical").
@@ -80,7 +86,7 @@ function readData(data) {
     entry && typeof entry.id === "string" && typeof entry.name === "string";
   const isValid =
     data &&
-    [1, 2, 3, 4].includes(data.version) &&
+    [1, 2, 3, 4, 5].includes(data.version) &&
     Array.isArray(data.items) &&
     data.items.every(isNamed) &&
     (data.version === 1 || (Array.isArray(data.stores) && data.stores.every(isNamed)));
@@ -99,6 +105,7 @@ function readData(data) {
       id: item.id,
       name: cleanName(item.name),
       notes: String(item.notes || ""),
+      department: DEPARTMENTS.some(({ id }) => id === item.department) ? item.department : "",
       storeIds,
       preferredStoreIds,
       onList: item.onList !== false,
@@ -209,6 +216,20 @@ function withDefaultPreferred(storeIds, preferredStoreIds) {
   return storeIds.length === 1 ? [...storeIds] : preferredStoreIds;
 }
 
+// A new item starts on the list, with nothing known about it but its name.
+function makeItem(name, storeIds = []) {
+  return {
+    id: newId(),
+    name,
+    notes: "",
+    department: "",
+    storeIds,
+    preferredStoreIds: withDefaultPreferred(storeIds, []),
+    onList: true,
+    lastBought: null,
+  };
+}
+
 function newId() {
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 }
@@ -289,6 +310,12 @@ function makeItemRow(item) {
   });
   main.setAttribute("aria-expanded", String(!details.hidden));
   main.setAttribute("aria-controls", details.id);
+  if (item.onList && item.preferredStoreIds.includes(viewStoreId)) {
+    const star = makeElement("span", "star", "★");
+    star.setAttribute("role", "img");
+    star.setAttribute("aria-label", "Preferred here:");
+    main.append(star);
+  }
   main.append(makeElement("span", "item-name", item.name));
   if (item.storeIds.length === 0) main.append(makeElement("span", "tag", "No store"));
   if (item.notes) main.append(makeElement("span", "tag note", "Note"));
@@ -313,6 +340,10 @@ function makeList(items) {
   const list = makeElement("ul", "items");
   list.append(...items.map(makeItemRow));
   return list;
+}
+
+function departmentOf(item) {
+  return item.department || guessDepartment(item.name);
 }
 
 // Every item sold at a store, including those in "Buy it again".
@@ -392,15 +423,14 @@ function render() {
   const bought = inView.filter((item) => !item.onList);
 
   if (viewStore) {
+    // Within a department, items preferred at this store come first.
     const isPreferred = (item) => item.preferredStoreIds.includes(viewStore.id);
-    const groups = [
-      ["★ Preferred here", toBuy.filter(isPreferred)],
-      ["Also sold here", toBuy.filter((item) => !isPreferred(item))],
-    ];
+    const ordered = [...toBuy.filter(isPreferred), ...toBuy.filter((item) => !isPreferred(item))];
     lists.replaceChildren(
-      ...groups
-        .filter(([, items]) => items.length > 0)
-        .flatMap(([title, items]) => [makeElement("h2", "group-title", title), makeList(items)])
+      ...DEPARTMENTS.flatMap(({ id, name }) => {
+        const items = ordered.filter((item) => departmentOf(item) === id);
+        return items.length === 0 ? [] : [makeElement("h2", "group-title", name), makeList(items)];
+      })
     );
   } else {
     lists.replaceChildren(makeList(toBuy));
@@ -493,23 +523,101 @@ addForm.addEventListener("submit", (event) => {
   }
   // The item is saved right away, so it is kept even if the details are skipped.
   // One added while looking at a store starts out tagged with that store.
-  const storeIds = viewStoreId === null ? [] : [viewStoreId];
-  const preferredStoreIds = withDefaultPreferred(storeIds, []);
-  const item = {
-    id: newId(),
-    name,
-    notes: "",
-    storeIds,
-    preferredStoreIds,
-    onList: true,
-    lastBought: null,
-  };
+  const item = makeItem(name, viewStoreId === null ? [] : [viewStoreId]);
   if (save({ items: [...state.items, item] })) {
     addName.value = "";
     addName.focus(); // Typing continues here once the details are closed.
     openEditor(item.id, true);
     messageText.textContent = `Added ${name}.`;
   }
+});
+
+// ---------- Adding several items at once ----------
+
+// Works out what adding the pasted text would do, without changing anything.
+// "Onion" and "Onions" count as the same item, so neither is added twice.
+function planBulkAdd(text) {
+  const keyFor = (name) => plainWords(name).join(" ") || name;
+  const known = new Map(state.items.map((item) => [keyFor(item.name), item]));
+  const plan = { added: [], returning: [], already: [], tooLong: [] };
+  const seen = new Set();
+
+  for (const line of text.split(/\r?\n/)) {
+    // Drops bullets, numbering and tick boxes, such as "- ", "1. " and "[ ] ".
+    const name = cleanName(line.replace(/^\s*(?:[-*•‣–]\s+|\d+[.)]\s+)?(?:\[[ xX]?\]\s*|[☐☑]\s*)?/, ""));
+    // Skips blank lines and headings, such as "# Dinner" and "Produce:".
+    if (name === "" || name.startsWith("#") || name.endsWith(":")) continue;
+    if (name.length > addName.maxLength) {
+      plan.tooLong.push(`${name.slice(0, 30)}…`);
+      continue;
+    }
+    const existing = findByName(state.items, name) || known.get(keyFor(name));
+    const key = existing ? existing.id : keyFor(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!existing) plan.added.push(name);
+    else if (existing.onList) plan.already.push(existing);
+    else plan.returning.push(existing);
+  }
+  return plan;
+}
+
+function showBulkPreview() {
+  const plan = planBulkAdd(bulkText.value);
+  const names = (items) => items.map((item) => item.name);
+  const lines = [
+    ["New", plan.added],
+    ["Back from Buy it again", names(plan.returning)],
+    ["Already on your list", names(plan.already)],
+    ["Too long to add", plan.tooLong],
+  ];
+  bulkPreview.replaceChildren(
+    ...lines
+      .filter(([, found]) => found.length > 0)
+      .map(([title, found]) => {
+        const line = makeElement("p");
+        line.append(makeElement("strong", "", `${title} (${found.length}): `), found.join(", "));
+        return line;
+      })
+  );
+  bulkMessage.textContent = "";
+}
+
+byId("bulk-button").addEventListener("click", () => {
+  bulkText.value = "";
+  messageText.textContent = "";
+  showBulkPreview();
+  bulkDialog.showModal();
+  bulkText.focus();
+});
+
+bulkText.addEventListener("input", showBulkPreview);
+byId("bulk-cancel").addEventListener("click", () => bulkDialog.close());
+
+byId("bulk-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const { added, returning } = planBulkAdd(bulkText.value);
+  if (added.length + returning.length === 0) {
+    bulkMessage.textContent = "There is nothing new to add here.";
+    return;
+  }
+  const earlierState = state;
+  const returningIds = new Set(returning.map((item) => item.id));
+  const items = [
+    // Only onList changes, so notes, stores and departments stay as they were.
+    ...state.items.map((item) => (returningIds.has(item.id) ? { ...item, onList: true } : item)),
+    ...added.map((name) => makeItem(name)),
+  ];
+  const earlierView = viewStoreId;
+  viewStoreId = null; // New items have no store yet, so only All shows them.
+  if (!save({ items })) {
+    viewStoreId = earlierView;
+    bulkMessage.textContent = NOT_SAVED;
+    return;
+  }
+  bulkDialog.close();
+  const total = added.length + returning.length;
+  showUndo(`Added ${total === 1 ? "1 item" : `${total} items`} to your list.`, earlierState);
 });
 
 // ---------- Editing and deleting an item ----------
@@ -529,6 +637,7 @@ function openEditor(id, isNew = false) {
   cancelButton.textContent = isNew ? "Skip" : "Cancel";
   deleteButton.hidden = isNew;
   editName.value = item.name;
+  showDepartmentChoices(item.department);
   editNotes.value = item.notes;
   editMessage.textContent = "";
   messageText.textContent = "";
@@ -538,6 +647,18 @@ function openEditor(id, isNew = false) {
   editTitle.focus();
   editDialog.scrollTop = 0;
 }
+
+// The first choice leaves it to the app, and says what the app would pick.
+function showDepartmentChoices(chosen) {
+  const guess = DEPARTMENTS.find(({ id }) => id === guessDepartment(editName.value));
+  editDepartment.replaceChildren(
+    new Option(`Automatic (${guess.name})`, ""),
+    ...DEPARTMENTS.map(({ id, name }) => new Option(name, id))
+  );
+  editDepartment.value = chosen;
+}
+
+editName.addEventListener("input", () => showDepartmentChoices(editDepartment.value));
 
 function buildStoreChoices() {
   byId("edit-no-stores").hidden = state.stores.length > 0;
@@ -619,6 +740,7 @@ editForm.addEventListener("submit", (event) => {
   const details = {
     name,
     notes: editNotes.value.trim(),
+    department: editDepartment.value,
     storeIds: [...chosenStoreIds],
     preferredStoreIds: [...chosenPreferredIds],
   };
